@@ -46,4 +46,4 @@ git clone https://github.com/alexqem/giz-zhkh-skill.git giz_zhkh_skill
 
 ## Вклад
 
-Fork → Branch → PR. Добавляйте новые константы URL и улучшайте парсинг — PR принимаются.
+Fork → ветка → пулл-реквест. Добавляйте новые константы URL и улучшайте парсинг — пулл-реквесты принимаются.
