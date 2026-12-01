@@ -18,7 +18,7 @@
 | `URL_PAYMENTS` | `https://my.dom.gosuslugi.ru/citizen-cabinet/#!/payment/history` | История платежей. В интерфейсе выбрать **«Показывать по 100»**. |
 | `URL_CHARGES` | `https://my.dom.gosuslugi.ru/citizen-cabinet/#!/charges/history` | История начислений. Выбирать интервалы **по 6 месяцев**, пока не будет покрыт весь запрошенный период. |
 
-Константы API подтверждены перехватом трафика 01.12.2026:
+Константы API:
 
 | Константа | Значение |
 |---|---|
@@ -26,9 +26,9 @@
 | `API_DOCUMENT` | `GET /bills/api/rest/services/bills/payment/documents/<guid>` |
 | `API_PAYMENTS_SEARCH` | `POST /bills/api/rest/services/acquiring/order/notifications/history/search;pageIndex=1;elementsPerPage=100` |
 
-Все запросы same-origin, с куками (`credentials: 'include'`) и заголовком `State-Guid`: `/charges/history` для первых двух, `/payment/history` для третьего. Тела запросов и разметка полей описаны в [API.md](API.md) — прочитать перед парсингом.
+Все запросы same-origin, с куками (`credentials: 'include'`) и заголовком `State-Guid`: `/charges/history` для первых двух, `/payment/history` для третьего. Тела запросов, автоопределение `premise.guid` и разметка полей описаны в [API.md](API.md) — прочитать перед парсингом.
 
-Любые новые или изменившиеся адреса API фиксировать в API.md через PR, не выдумывать.
+Любые новые или изменившиеся адреса API фиксировать в API.md через пулл-реквест, не выдумывать.
 
 ## 3. Обязательный первичный опрос
 
@@ -49,9 +49,9 @@
 
 ## 4. Порядок сбора
 
-1. Открыть `URL_PAYMENTS` в подключённом браузере, выставить `select#count` → `100`, нажать «Найти». Дёрнуть `API_PAYMENTS_SEARCH` и снять из `notifications[]`: `orderDate`, `sum`, `status`, `organizationReceivedPayment.fullName`, `paymentDocumentId`, счёт. Пролистать все страницы, если выставлено меньше 100.
-2. Открыть `URL_CHARGES`. Для каждого 6-месячного интервала внутри `MONTHS` (меняя `periodFrom`/`periodTo`) дёрнуть `API_CHARGES_SEARCH`, затем `API_DOCUMENT` по каждому `guid`. Из документа снять по каждой услуге: период, название, код, объём, единицу, тариф, начислено, перерасчёт, всего.
-3. Из тех же документов собрать параметры имущества: `totalSquare`, `residentialSquare`, `heatedSquare`, `livingCount`, `calcShares[]`, ЕЛС/ИЖКУ, номер лицевого счёта. Площади брать из карточки объекта, а не из названия услуги; если `totalSquare` пусто — из `calcShares[0].totalSquare`.
+1. Открыть `URL_PAYMENTS` в подключённом браузере, выставить `select#count` → `100`, нажать «Найти». Запросить `API_PAYMENTS_SEARCH` (с пагинацией `pageIndex`, если записей 100) и снять из `notifications[]`: `orderDate`, `sum`, `status`, `organizationReceivedPayment.fullName`, `paymentDocumentId`, счёт.
+2. Открыть `URL_CHARGES`, автоматически определить `premise.guid` (из перехваченного запроса поиска или модели страницы). Для каждого 6-месячного интервала внутри `MONTHS` запросить `API_CHARGES_SEARCH`, затем `API_DOCUMENT` по каждому `guid`. Из документа обойти все 4 массива начислений (`mainMunicipalServiceCharges`, `housingServiceCharges`, `additionalServiceTypeCharges`, `penaltiesServiceCharges`) и снять: период, группу, название услуги, объём, норматив, тариф, начислено, перерасчёт и его причину (`recalculationReason`), итого.
+3. Из тех же документов собрать историю параметров имущества (`propertyHistory`): `totalSquare` (или `calcShares[0].totalSquare`), `residentialSquare`, `heatedSquare`, `livingCount`, `calcShares[0].shareSize`, ЕЛС/ИЖКУ, номер лицевого счёта и показания приборов учёта (`individualMeteringDeviceIndicationInformations`).
 4. Каждую запись сохранять с полем `source`: адрес страницы, адрес API либо `paymentDocumentId`.
 
 ## 5. Что делать после сбора

@@ -19,7 +19,7 @@
 git clone https://github.com/alexqem/giz-zhkh-skill.git giz_zhkh_skill
 ```
 
-Скопируйте папку в `.opencode/skills/giz-zhkh-skill` проекта или в `~/.config/opencode/skills/giz-zhkh-skill`, затем перезапустите OpenCode. Разметка полей и тел запросов — в `API.md`.
+Скопируйте папку в `.opencode/skills/giz-zhkh-skill` проекта или в `~/.config/opencode/skills/giz-zhkh-skill`, затем перезапустите OpenCode.
 
 ## Запуск
 
