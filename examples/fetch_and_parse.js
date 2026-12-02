@@ -2,6 +2,19 @@
 // Вызов через browse.eval({ tab, world: "main", arg: { months: 12 }, expression: ... })
 // либо напрямую в консоли браузера. Никаких захардкоженных дат и чужих GUID.
 
+// === Константы страниц личного кабинета ГИС ЖКХ (куда переходит браузер) ===
+const URL_PAYMENTS = 'https://my.dom.gosuslugi.ru/citizen-cabinet/#!/payment/history'; // История платежей («Выводить по 100»)
+const URL_CHARGES  = 'https://my.dom.gosuslugi.ru/citizen-cabinet/#!/charges/history'; // История начислений (интервалы по 6 мес.)
+
+// === Константы внутренних REST API ГИС ЖКХ (same-origin, вызываются через fetch) ===
+const API_CHARGES_SEARCH  = '/bills/api/rest/services/bills/payment/documents/accrual/history/search'; // POST: поиск платёжных документов за период (;page=N;itemsPerPage=100)
+const API_DOCUMENT        = '/bills/api/rest/services/bills/payment/documents/';                       // GET: полный платёжный документ по <guid> (услуги, тарифы, площади, ИПУ)
+const API_PAYMENTS_SEARCH = '/bills/api/rest/services/acquiring/order/notifications/history/search';   // POST: история платежей (;pageIndex=N;elementsPerPage=100)
+
+// === Заголовки маршрутизации ГИС ЖКХ (обязательный заголовок State-Guid) ===
+const STATE_CHARGES  = '/charges/history'; // State-Guid для запросов начислений и документов
+const STATE_PAYMENTS = '/payment/history'; // State-Guid для запросов истории платежей
+
 (async (opts = {}) => {
   const MONTHS = Number(opts.months) || 12;
   const now = new Date();
@@ -15,7 +28,7 @@
   const pad2 = (n) => String(n).padStart(2, '0');
   const fmtDate = (d) => `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()}`;
 
-  // 1. Автоопределение premise ({ type, guid }) из Angular-scope страницы, если не передано явно
+  // 1. Автоопределение premise ({ type, guid }) из Angular-scope страницы URL_CHARGES, если не передано явно
   function detectPremise() {
     if (opts.premiseGuid) {
       return { type: opts.premiseType || 'APARTMENT', guid: opts.premiseGuid };
@@ -35,7 +48,7 @@
         }
       }
     }
-    throw new Error('Не удалось автоматически определить premise.guid — передайте opts.premiseGuid или нажмите «Найти» с перехватом network');
+    throw new Error(`Не удалось автоматически определить premise.guid — откройте ${URL_CHARGES}, передайте opts.premiseGuid или нажмите «Найти» с перехватом network`);
   }
 
   // 2. Разбивка диапазона MONTHS на интервалы по 6 месяцев
@@ -67,10 +80,10 @@
   for (const win of windows) {
     let page = 1;
     while (true) {
-      const url = `/bills/api/rest/services/bills/payment/documents/accrual/history/search;page=${page};itemsPerPage=100`;
+      const url = `${API_CHARGES_SEARCH};page=${page};itemsPerPage=100`;
       const res = await fetch(url, {
         method: 'POST',
-        headers: headers('/charges/history'),
+        headers: headers(STATE_CHARGES),
         credentials: 'include',
         body: JSON.stringify({
           linkStatuses: [],
@@ -96,9 +109,9 @@
   const propertyHistory = [];
 
   for (const doc of docMap.values()) {
-    const docUrl = `/bills/api/rest/services/bills/payment/documents/${doc.guid}`;
+    const docUrl = `${API_DOCUMENT}${doc.guid}`;
     const full = await (await fetch(docUrl, {
-      headers: headers('/charges/history'),
+      headers: headers(STATE_CHARGES),
       credentials: 'include'
     })).json();
 
@@ -200,10 +213,10 @@
   const payments = [];
   let payPage = 1;
   while (true) {
-    const payUrl = `/bills/api/rest/services/acquiring/order/notifications/history/search;pageIndex=${payPage};elementsPerPage=100`;
+    const payUrl = `${API_PAYMENTS_SEARCH};pageIndex=${payPage};elementsPerPage=100`;
     const payRes = await fetch(payUrl, {
       method: 'POST',
-      headers: headers('/payment/history'),
+      headers: headers(STATE_PAYMENTS),
       credentials: 'include',
       body: JSON.stringify({
         dateFrom,
@@ -234,6 +247,7 @@
   }
 
   return {
+    urls: { URL_PAYMENTS, URL_CHARGES },
     premise,
     monthsRequested: MONTHS,
     documentsCount: docMap.size,
